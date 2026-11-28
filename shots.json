@@ -1,5 +1,26 @@
 [
-  { "file": "1-deals.jpg", "path": "#/", "viewport": { "width": 1280, "height": 800 } },
-  { "file": "2-deal.jpg", "path": "#/deal/dyson-v9", "viewport": { "width": 1280, "height": 800 } },
-  { "file": "3-deal-phone.jpg", "path": "#/deal/airpods-pro-3", "viewport": { "width": 390, "height": 844 } }
+  {
+    "url": "#/",
+    "file": "1-deals.jpg",
+    "width": 1280,
+    "height": 800
+  },
+  {
+    "url": "#/?cat=Audio&minDiscount=25",
+    "file": "2-filtered.jpg",
+    "width": 1280,
+    "height": 800
+  },
+  {
+    "url": "#/deal/beats-studio-pro-wireless-headphones",
+    "file": "3-detail.jpg",
+    "width": 1280,
+    "height": 800
+  },
+  {
+    "url": "#/",
+    "file": "4-phone.jpg",
+    "width": 390,
+    "height": 844
+  }
 ]
