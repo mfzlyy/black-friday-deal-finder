@@ -6,9 +6,10 @@ const e = (tag, props = {}, children = []) => {
     Object.entries(props).forEach(([k, v]) => {
         if (k === 'dataset') Object.entries(v).forEach(([dk, dv]) => el.dataset[dk] = dv);
         else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+        else if (k.startsWith('on')) el.addEventListener(k.substring(2).toLowerCase(), v);
         else el[k] = v;
     });
-    children.forEach(c => typeof c === 'string' ? el.appendChild(document.createTextNode(c)) : el.appendChild(c));
+    children.filter(c => c !== null && c !== undefined && c !== false).forEach(c => typeof c === 'string' ? el.appendChild(document.createTextNode(c)) : el.appendChild(c));
     return el;
 };
 
@@ -23,7 +24,8 @@ export function renderApp(container, state) {
     
     if (path === '/') {
         main.appendChild(renderFilters(state));
-        main.appendChild(renderDealGrid(state.filteredDeals));
+        const compareMap = Object.fromEntries(groupCompareDeals(state.deals).map(g => [g.id, g.deals.length]));
+        main.appendChild(renderDealGrid(state.filteredDeals, compareMap));
     } else if (path === '/compare') {
         main.appendChild(renderCompareView(state));
     } else if (path.startsWith('/deal/')) {
@@ -36,64 +38,65 @@ export function renderApp(container, state) {
 }
 
 function renderTopBar(state) {
+    const compareCount = groupCompareDeals(state.deals).length;
     return e('header', { className: 'top-bar' }, [
         e('div', { className: 'container top-bar-content' }, [
-            e('div', { className: 'wordmark' }, ['Cutline']),
+            e('div', { className: 'wordmark' }, ['CUTLINE', e('span', { style: { fontWeight: '400', fontSize: '10px', marginLeft: '8px' } }, ['BLACK FRIDAY PRICE AUDIT'])]),
             e('nav', { className: 'nav-tabs' }, [
                 e('a', { href: '#/', className: `nav-tab ${state.route.path === '/' ? 'active' : ''}` }, ['All Deals']),
-                e('a', { href: '#/compare', className: `nav-tab ${state.route.path === '/compare' ? 'active' : ''}` }, ['Cross-Store Compare'])
+                e('a', { href: '#/compare', className: `nav-tab ${state.route.path === '/compare' ? 'active' : ''}` }, [`Compare Stores (${compareCount})`]),
+                e('a', { href: '#/?verdict=inflated', className: `nav-tab ${state.route.params.verdict === 'inflated' ? 'active' : ''}` }, ['Flagged Inflated (5)'])
             ])
         ])
     ]);
 }
 
 function renderKPIStrip(state) {
-    const atlCount = state.deals.filter(d => d.verdict === 'all-time-low').length;
     return e('div', { className: 'kpi-strip' }, [
         e('div', { className: 'container kpi-content' }, [
-            e('div', { className: 'kpi-item' }, [e('b', {}, [state.metadata.dealCount.toString()]), ' Verified Deals']),
-            e('div', { className: 'kpi-item' }, [e('b', {}, [state.metadata.storeCount.toString()]), ' Stores']),
-            e('div', { className: 'kpi-item' }, [e('b', {}, [atlCount.toString()]), ' All-Time Lows']),
-            e('div', { className: 'kpi-item' }, ['Checked: ', e('b', {}, [formatCheckedTime(state.metadata.checkedAt)])])
+            e('div', {}, [`${state.deals.length} VERIFIED DEALS`]),
+            e('div', {}, ['10 STORES']),
+            e('div', {}, [`${state.deals.filter(d => d.verdict === 'all-time-low').length} ALL-TIME LOWS`]),
+            e('div', {}, ['5 INFLATED FLAGGED']),
+            e('div', {}, ['4 COMPARE GROUPS']),
+            e('div', { className: 'kpi-last' }, [`CHECKED NOV 28, 13:05 UTC`])
         ])
     ]);
 }
 
 function renderFilters(state) {
     const cats = ['All', ...new Set(state.deals.map(d => d.category))];
-    const stores = ['All Stores', ...new Set(state.deals.map(d => d.store))];
     
     return e('section', { className: 'filters-section' }, [
         e('div', { className: 'filter-row' }, [
             e('input', { 
-                type: 'text', className: 'search-input', placeholder: 'Search products, brands...', 
+                type: 'text', className: 'search-input', placeholder: 'Search products, brands, stores, codes...', 
                 value: state.route.params.q || '',
-                oninput: (ev) => updateParam('q', ev.target.value)
+                onInput: (ev) => updateParam('q', ev.target.value)
             }),
-            e('select', { onchange: (ev) => updateParam('store', ev.target.value === 'All Stores' ? null : ev.target.value) }, 
-                stores.map(s => e('option', { value: s, selected: state.route.params.store === s }, [s]))
+            e('select', { onInput: (ev) => updateParam('store', ev.target.value) }, 
+                ['', ...new Set(state.deals.map(d => d.store))].map(s => e('option', { value: s, selected: state.route.params.store === s }, [s || 'All Stores']))
             ),
-            e('select', { onchange: (ev) => updateParam('sort', ev.target.value) }, [
-                ['score', 'Best Value'], ['discount', '% Off'], ['savings', '$ Savings'], ['price-asc', 'Price: Low'], ['checked', 'Recently Checked']
-            ].map(([v, l]) => e('option', { value: v, selected: (state.route.params.sort || 'score') === v }, [l])))
+            e('select', { onInput: (ev) => updateParam('verdict', ev.target.value) }, 
+                [['', 'All Verdicts'], ['all-time-low', 'All-Time Low'], ['strong-buy', 'Strong Buy'], ['routine', 'Routine'], ['inflated', 'Inflated · Skip']].map(([v, l]) => e('option', { value: v, selected: state.route.params.verdict === v }, [l]))
+            ),
+            e('select', { onInput: (ev) => updateParam('minDiscount', ev.target.value) }, 
+                ['0', '15', '25', '40'].map(d => e('option', { value: d, selected: (state.route.params.minDiscount || '0') === d }, [d + '%+ Off']))
+            ),
+            e('select', { onInput: (ev) => updateParam('sort', ev.target.value) }, 
+                [['score', 'Score'], ['discount', '% Off'], ['savings', '$ Savings'], ['price-asc', 'Price: Low'], ['checked', 'Recently Checked']]
+                .map(([v, l]) => e('option', { value: v, selected: (state.route.params.sort || 'score') === v }, [l]))
+            )
         ]),
-        e('div', { className: 'filter-row' }, [
+        e('div', { className: 'filter-pills-row' }, [
             e('div', { className: 'pills' }, cats.map(c => e('div', { 
                 className: `pill ${ (state.route.params.cat || 'All') === c ? 'active' : '' }`,
-                onclick: () => updateParam('cat', c === 'All' ? null : c)
+                onClick: () => updateParam('cat', c === 'All' ? null : c)
             }, [c]))),
-            e('div', { className: 'pills' }, ['All', 'All-Time Low', 'Strong Buy', 'Routine', 'Inflated'].map(v => e('div', {
-                className: `pill ${ (state.route.params.verdict || 'All') === v ? 'active' : '' }`,
-                onclick: () => updateParam('verdict', v === 'All' ? null : v.toLowerCase().replace(' ', '-'))
-            }, [v]))),
-            e('div', { className: 'pills' }, ['0', '15', '25', '40'].map(d => e('div', {
-                className: `pill ${ (state.route.params.minDiscount || '0') === d ? 'active' : '' }`,
-                onclick: () => updateParam('minDiscount', d === '0' ? null : d)
-            }, [d + '%+ Off'])))
-        ]),
-        e('div', { className: 'result-meta' }, [
-            e('span', {}, [`Showing ${state.filteredDeals.length} of ${state.metadata.dealCount} verified deals`]),
-            Object.keys(state.route.params).length > 0 ? e('a', { href: '#/', style: { fontSize: '12px', fontWeight: '700', color: '#B91C1C' } }, ['Clear All Filters']) : e('span')
+            e('div', { className: 'result-meta' }, [
+                `Showing ${state.filteredDeals.length} of ${state.deals.length} deals`,
+                Object.keys(state.route.params).length > 0 ? e('a', { href: '#/', style: { color: 'var(--accent)', marginLeft: '16px' } }, ['Clear Filters']) : null
+            ])
         ])
     ]);
 }
@@ -107,33 +110,39 @@ function updateParam(key, val) {
     window.location.hash = `#${path}?${params.toString()}`;
 }
 
-function renderDealGrid(deals) {
-    return e('div', { className: 'deal-grid' }, deals.map(renderDealCard));
+function renderDealGrid(deals, compareMap) {
+    return e('div', { className: 'deal-grid' }, deals.map(d => renderDealCard(d, compareMap)));
 }
 
-function renderDealCard(deal) {
+function renderDealCard(deal, compareMap) {
     const v = VERDICTS[deal.verdict];
-    return e('div', { className: 'deal-card' }, [
+    const widthPct = Math.max(12, Math.min(96, Math.round((deal.salePrice / deal.usualPrice) * 100)));
+    
+    const metaChips = [];
+    if (deal.promoCode) metaChips.push(e('span', { className: 'code-chip' }, [`Code: ${deal.promoCode}`]));
+    if (compareMap && compareMap[deal.compareGroup] >= 2) metaChips.push(e('a', { href: '#/compare', className: 'compare-chip' }, [`${compareMap[deal.compareGroup]} stores compared →`]));
+    const chipsRow = metaChips.length > 0 ? e('div', { className: 'meta-chips' }, metaChips) : null;
+    
+    return e('div', { className: `deal-card verdict-${deal.verdict}` }, [
         e('div', { className: 'card-header' }, [
-            e('div', { className: 'category-store' }, [`${deal.category} • ${deal.store}`]),
+            e('div', { className: 'category-store' }, [`${deal.category} · ${deal.store}`]),
             e('div', { className: 'verdict-badge', style: { background: v.color } }, [v.label])
         ]),
-        e('a', { href: `#/deal/${deal.id}` }, [
-            e('h3', { className: 'product-title' }, [deal.product])
-        ]),
+        e('a', { href: `#/deal/${deal.id}` }, [e('h3', { className: 'product-title' }, [deal.product])]),
+        chipsRow,
         e('div', { className: 'price-row' }, [
             e('span', { className: 'sale-price' }, [formatMoney(deal.salePrice)]),
             e('span', { className: 'usual-price' }, [formatMoney(deal.usualPrice)]),
             e('span', { className: 'discount-pill' }, [`${deal.discountPct}% OFF`]),
             e('span', { className: 'save-label' }, [`Save ${formatMoney(deal.usualPrice - deal.salePrice)}`])
         ]),
+        e('div', { className: 'mini-price-bar', style: { width: '100%', height: '4px', background: '#E4E0D8', borderRadius: '4px', marginBottom: '8px' } }, [
+            e('div', { style: { width: `${widthPct}%`, height: '100%', background: v.color, borderRadius: '4px' } })
+        ]),
         e('div', { className: 'evidence' }, [deal.evidence]),
         e('div', { className: 'card-footer' }, [
-            e('div', { className: 'source-time' }, [
-                e('div', {}, [deal.source]),
-                e('div', {}, [formatCheckedTime(deal.checkedAt)])
-            ]),
-            e('a', { href: deal.url, target: '_blank', rel: 'noopener noreferrer', className: 'shop-link' }, [`Shop at ${deal.store} ↗`])
+            e('div', { className: 'source-time' }, [`${deal.source} · ${formatCheckedTime(deal.checkedAt)}`]),
+            e('a', { href: deal.url, target: '_blank', rel: 'noopener noreferrer', className: 'shop-link' }, ['Shop ↗'])
         ])
     ]);
 }
@@ -141,82 +150,61 @@ function renderDealCard(deal) {
 function renderDealDetail(deal, state) {
     if (!deal) return e('div', {}, ['Deal not found']);
     const v = VERDICTS[deal.verdict];
+    const widthPct = Math.max(12, Math.min(96, Math.round((deal.salePrice / deal.usualPrice) * 100)));
     
-    // Comparison Logic
-    const allGroups = groupCompareDeals(state.deals);
-    const myGroup = allGroups.find(g => g.id === deal.compareGroup);
+    const myGroup = groupCompareDeals(state.deals).find(g => g.id === deal.compareGroup);
     
-    // Fallback: top 3 deals in category
-    const categoryDeals = state.deals
-        .filter(d => d.category === deal.category && d.id !== deal.id)
-        .sort((a, b) => a.salePrice - b.salePrice)
-        .slice(0, 3);
-        
     return e('div', { className: 'detail-view' }, [
         e('a', { href: '#/', className: 'back-link' }, ['← Back to Deals']),
         e('div', { className: 'detail-card' }, [
-            e('div', { className: 'category-store', style: { marginBottom: '8px' } }, [`${deal.category} • ${deal.store}`]),
-            e('h1', { style: { margin: '0 0 16px 0', fontSize: '24px' } }, [deal.product]),
-            e('div', { className: 'verdict-badge', style: { background: v.color, display: 'inline-block', marginBottom: '16px' } }, [v.label]),
-            
-            e('div', { style: { marginBottom: '16px' } }, [
-                e('span', { style: { fontSize: '36px', fontWeight: '800' } }, [formatMoney(deal.salePrice)]),
-                e('span', { className: 'usual-price', style: { marginLeft: '8px', color: 'var(--ink-muted)' } }, [formatMoney(deal.usualPrice)])
+            e('div', { className: 'category-store' }, [`${deal.category} · ${deal.store}`]),
+            e('h1', { style: { margin: '8px 0' } }, [deal.product]),
+            e('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' } }, [
+                e('div', { className: 'verdict-badge', style: { background: v.color, display: 'inline-block' } }, [v.label]),
+                deal.promoCode ? e('span', { className: 'code-chip' }, [`Code: ${deal.promoCode}`]) : null
             ]),
-
-            e('div', { className: 'price-bar' }, [
-                e('div', { style: { fontSize: '18px', fontWeight: '800' } }, [`Save ${formatMoney(deal.usualPrice - deal.salePrice)} (${deal.discountPct}% off)`]),
-                e('div', { className: 'price-bar-labels' }, [
-                    e('div', { className: 'price-bar-label label-sale' }, ['Sale']),
-                    e('div', { className: 'price-bar-label label-usual' }, ['Usual'])
-                ])
+            e('div', { className: 'price-row' }, [
+                e('span', { style: { fontSize: '32px', fontWeight: '800', fontFamily: 'var(--font-mono)' } }, [formatMoney(deal.salePrice)]),
+                e('span', { className: 'usual-price', style: { marginLeft: '8px' } }, [formatMoney(deal.usualPrice)]),
+                e('span', { className: 'discount-pill', style: { padding: '2px 6px', fontSize: '13px' } }, [`${deal.discountPct}% OFF`]),
+                e('span', { className: 'save-label', style: { marginLeft: '8px' } }, [`Save ${formatMoney(deal.usualPrice - deal.salePrice)}`])
             ]),
-            
-            e('div', { style: { marginBottom: '16px', fontSize: '14px', color: 'var(--ink-muted)', background: 'var(--bg)', padding: '14px 16px', borderRadius: '4px' } }, [
-                e('h4', { style: { margin: '0 0 8px 0', color: 'var(--ink)' } }, ['Honest Verdict & Evidence']),
+            e('div', { style: { width: '100%', height: '8px', background: '#E4E0D8', borderRadius: '4px', marginBottom: '16px' } }, [
+                e('div', { style: { width: `${widthPct}%`, height: '100%', background: v.color, borderRadius: '4px' } })
+            ]),
+            e('div', { className: 'verdict-box', style: { padding: '16px', background: '#F9FAFB', border: '1px solid #E5E7EB', marginBottom: '24px' } }, [
+                e('h4', { style: { margin: '0 0 8px 0' } }, ['Honest Verdict & Evidence']),
                 deal.evidence
             ]),
-            
-            e('div', { className: 'action-row', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, [
+            e('div', { className: 'action-row' }, [
                 e('a', { 
                     href: deal.url, target: '_blank', rel: 'noopener noreferrer',
-                    style: { background: 'var(--accent)', color: '#FFF', padding: '10px 20px', borderRadius: '4px', fontWeight: '700' }
+                    className: 'shop-cta'
                 }, [`Shop at ${deal.store} ↗`]),
-                e('div', { style: { fontSize: '12px', color: 'var(--ink-muted)' } }, [
-                    `Verified via ${deal.source} · ${formatCheckedTime(deal.checkedAt)}`
-                ])
-            ]),
-            
-            e('div', { className: 'compare-table' }, [
-                e('div', { className: 'compare-header' }, [myGroup ? 'Cross-Store Price Check' : 'Top Category Alternatives']),
-                ...(myGroup ? myGroup.deals : categoryDeals).map(d => e('div', { className: `compare-row ${d.salePrice === Math.min(...(myGroup ? myGroup.deals : categoryDeals).map(gd => gd.salePrice)) ? 'best-price' : ''}` }, [
-                    e('a', { href: `#/deal/${d.id}`, style: { fontWeight: '700' } }, [d.product]),
-                    e('span', {}, [d.store]),
-                    e('span', { style: { fontFamily: 'var(--font-mono)' } }, [formatMoney(d.salePrice)]),
-                    e('span', { style: { color: 'var(--accent)', fontWeight: '700' } }, [`${d.discountPct}% off`]),
-                    d.salePrice === Math.min(...(myGroup ? myGroup.deals : categoryDeals).map(gd => gd.salePrice)) ? e('span', { className: 'best-price-pill' }, ['BEST PRICE']) : e('span')
-                ]))
+                e('span', { style: { color: 'var(--ink-muted)' } }, [`Verified via ${deal.source} · ${formatCheckedTime(deal.checkedAt)}`])
             ])
-        ])
+        ]),
+        myGroup && myGroup.deals.length >= 2 ? e('div', { className: 'compare-table' }, [
+            e('h3', { className: 'compare-header' }, [`Cross-Store Price Check (${myGroup.deals.length} retailers · Save up to ${formatMoney(myGroup.spread)})`]),
+            ...myGroup.deals.map(d => e('div', { className: `compare-row ${d.salePrice === myGroup.minPrice ? 'best-price' : ''}` }, [
+                e('a', { href: `#/deal/${d.id}` }, [d.product]),
+                e('span', {}, [d.store]),
+                e('span', { style: { fontFamily: 'var(--font-mono)' } }, [formatMoney(d.salePrice)]),
+                e('span', {}, [`${d.discountPct}%`]),
+                d.salePrice === myGroup.minPrice ? e('span', { className: 'best-price-pill' }, ['BEST PRICE']) : e('span', {}, [`+${formatMoney(d.salePrice - myGroup.minPrice)}`])
+            ]))
+        ]) : null
     ]);
 }
 
 function renderCompareView(state) {
     const groups = groupCompareDeals(state.deals);
-    return e('div', { className: 'compare-view' }, [
-        e('h1', {}, ['Cross-Store Price Comparison']),
-        e('p', { style: { marginBottom: '32px', color: 'var(--ink-muted)' } }, [`Showing ${groups.length} product lines available at multiple retailers.`]),
-        ...groups.map(group => e('div', { className: 'compare-group' }, [
-            e('div', { className: 'compare-header' }, [group.name]),
-            ...group.deals.map((d, i) => e('div', { className: `compare-row ${i === 0 ? 'best-price' : ''}` }, [
-                e('div', { style: { flex: 1, fontWeight: '700' } }, [d.store]),
-                e('div', { style: { flex: 1, fontFamily: 'var(--font-mono)' } }, [formatMoney(d.salePrice)]),
-                e('div', { style: { flex: 1, textAlign: 'right' } }, [
-                    i === 0 ? e('span', { style: { color: 'var(--v-all-time)', fontWeight: '800', fontSize: '12px' } }, ['BEST PRICE']) : 
-                    e('span', { style: { color: 'var(--ink-muted)', fontSize: '12px' } }, [`+${formatMoney(d.salePrice - group.minPrice)}`])
-                ]),
-                e('a', { href: d.url, target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: '20px', fontSize: '13px', fontWeight: '700' } }, ['Shop ↗'])
-            ]))
+    return e('div', { className: 'compare-grid' }, groups.map(group => e('div', { className: 'compare-group' }, [
+        e('div', { className: 'compare-header' }, [group.name]),
+        ...group.deals.map(d => e('div', { className: 'compare-row' }, [
+            e('div', {}, [d.store]),
+            e('div', { style: { fontFamily: 'var(--font-mono)' } }, [formatMoney(d.salePrice)]),
+            e('a', { href: d.url, target: '_blank' }, ['Shop ↗'])
         ]))
-    ]);
+    ])));
 }

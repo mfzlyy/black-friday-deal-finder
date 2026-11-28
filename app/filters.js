@@ -11,14 +11,17 @@ export function parseHash() {
 }
 
 export function filterDeals(deals, params) {
-    let filtered = [...deals];
+    let filtered = deals.map((d, i) => ({ ...d, originalIndex: i }));
     
     if (params.q) {
         const q = params.q.toLowerCase();
         filtered = filtered.filter(d => 
             d.product.toLowerCase().includes(q) || 
             d.brand.toLowerCase().includes(q) ||
-            d.store.toLowerCase().includes(q)
+            d.store.toLowerCase().includes(q) ||
+            d.category.toLowerCase().includes(q) ||
+            d.evidence.toLowerCase().includes(q) ||
+            (d.promoCode || '').toLowerCase().includes(q)
         );
     }
     
@@ -44,10 +47,10 @@ export function filterDeals(deals, params) {
     filtered.sort((a, b) => {
         if (sort === 'score') return computeDealScore(b) - computeDealScore(a);
         if (sort === 'discount') return b.discountPct - a.discountPct;
-        if (sort === 'savings') return b.savings - a.savings;
+        if (sort === 'savings') return (b.usualPrice - b.salePrice) - (a.usualPrice - a.salePrice);
         if (sort === 'price-asc') return a.salePrice - b.salePrice;
-        if (sort === 'checked') return new Date(b.checkedAt) - new Date(a.checkedAt);
-        return 0;
+        if (sort === 'checked') return new Date(b.checkedAt) - new Date(a.checkedAt) || a.originalIndex - b.originalIndex;
+        return a.originalIndex - b.originalIndex;
     });
     
     return filtered;
