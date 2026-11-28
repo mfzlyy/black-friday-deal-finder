@@ -195,7 +195,10 @@ select {
 /* Detail Page */
 .detail-view { padding: 40px 0; max-width: 800px; margin: 0 auto; }
 .back-link { display: inline-block; margin-bottom: 24px; font-weight: 600; font-size: 14px; }
-.detail-card { background: #FFF; border: 1px solid var(--border); padding: 24px; }
+.detail-card { background: #FFF; border: 1px solid var(--border); padding: 1.25rem 1.75rem; }
+.detail-header { margin-bottom: 8px; }
+.detail-price { margin-bottom: 8px; }
+.detail-evidence { font-size: 13px; color: var(--ink-muted); margin-bottom: 12px; flex-grow: 1; }
 .price-bar {
     height: 12px;
     background: var(--border);
