@@ -126,12 +126,52 @@ select {
 .deal-card {
     background: var(--card-bg);
     border: 1px solid var(--border);
-    padding: 20px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
     transition: transform 0.1s;
 }
 .deal-card:hover { border-color: var(--ink-muted); }
+
+.action-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.detail-card .compare-table {
+    margin-top: 24px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+}
+.detail-card .compare-header {
+    background: var(--bg);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+}
+.detail-card .compare-row {
+    display: flex;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    justify-content: space-between;
+    align-items: center;
+}
+.detail-card .compare-row:last-child { border-bottom: none; }
+.best-price-pill {
+    background: var(--v-all-time);
+    color: #FFF;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
 
 .card-header {
     display: flex;
@@ -195,23 +235,24 @@ select {
 /* Detail Page */
 .detail-view { padding: 40px 0; max-width: 800px; margin: 0 auto; }
 .back-link { display: inline-block; margin-bottom: 24px; font-weight: 600; font-size: 14px; }
-.detail-card { background: #FFF; border: 1px solid var(--border); padding: 1.25rem 1.75rem; }
+.detail-card { background: #FFF; border: 1px solid var(--border); padding: 24px 28px; }
 .detail-header { margin-bottom: 8px; }
 .detail-price { margin-bottom: 8px; }
 .detail-evidence { font-size: 13px; color: var(--ink-muted); margin-bottom: 12px; flex-grow: 1; }
 .price-bar {
-    height: 12px;
-    background: var(--border);
-    margin: 20px 0;
-    position: relative;
-    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--bg);
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-bottom: 16px;
 }
-.save-label { font-size: 12px; font-weight: 700; color: var(--accent); margin-left: 8px; }
-.price-fill {
-    height: 100%;
-    background: var(--v-strong);
-    border-radius: 6px;
-}
+.price-bar-labels { display: flex; gap: 12px; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
+.price-bar-label { display: flex; align-items: center; gap: 4px; }
+.price-bar-label::before { content: ''; width: 8px; height: 8px; border-radius: 50%; }
+.label-sale::before { background: var(--v-strong); }
+.label-usual::before { background: var(--border); }
 
 /* Compare View */
 .compare-view { padding: 32px 0; }

@@ -141,48 +141,61 @@ function renderDealCard(deal) {
 function renderDealDetail(deal, state) {
     if (!deal) return e('div', {}, ['Deal not found']);
     const v = VERDICTS[deal.verdict];
-    const savings = deal.usualPrice - deal.salePrice;
-    const fillPct = (deal.salePrice / deal.usualPrice) * 100;
     
+    // Comparison Logic
+    const allGroups = groupCompareDeals(state.deals);
+    const myGroup = allGroups.find(g => g.id === deal.compareGroup);
+    
+    // Fallback: top 3 deals in category
+    const categoryDeals = state.deals
+        .filter(d => d.category === deal.category && d.id !== deal.id)
+        .sort((a, b) => a.salePrice - b.salePrice)
+        .slice(0, 3);
+        
     return e('div', { className: 'detail-view' }, [
         e('a', { href: '#/', className: 'back-link' }, ['← Back to Deals']),
         e('div', { className: 'detail-card' }, [
             e('div', { className: 'category-store', style: { marginBottom: '8px' } }, [`${deal.category} • ${deal.store}`]),
-            e('h1', { style: { margin: '0 0 24px 0', fontSize: '28px' } }, [deal.product]),
-            e('div', { className: 'verdict-badge', style: { background: v.color, display: 'inline-block', marginBottom: '32px' } }, [v.label]),
+            e('h1', { style: { margin: '0 0 16px 0', fontSize: '24px' } }, [deal.product]),
+            e('div', { className: 'verdict-badge', style: { background: v.color, display: 'inline-block', marginBottom: '16px' } }, [v.label]),
             
-            e('div', { className: 'price-row', style: { marginBottom: '8px' } }, [
-                e('span', { className: 'sale-price', style: { fontSize: '48px' } }, [formatMoney(deal.salePrice)]),
-                e('span', { className: 'usual-price', style: { fontSize: '24px' } }, [formatMoney(deal.usualPrice)])
+            e('div', { style: { marginBottom: '16px' } }, [
+                e('span', { style: { fontSize: '36px', fontWeight: '800' } }, [formatMoney(deal.salePrice)]),
+                e('span', { className: 'usual-price', style: { marginLeft: '8px', color: 'var(--ink-muted)' } }, [formatMoney(deal.usualPrice)])
             ]),
-            e('div', { style: { color: 'var(--accent)', fontWeight: '800', fontSize: '18px', marginBottom: '24px' } }, [
-                `Save ${formatMoney(savings)} (${deal.discountPct}% off)`
-            ]),
-            
+
             e('div', { className: 'price-bar' }, [
-                e('div', { className: 'price-fill', style: { width: `${fillPct}%` } })
-            ]),
-            e('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: '700', color: 'var(--ink-muted)' } }, [
-                e('span', {}, [`SALE: ${formatMoney(deal.salePrice)}`]),
-                e('span', {}, [`USUAL: ${formatMoney(deal.usualPrice)}`])
-            ]),
-            
-            e('div', { style: { marginTop: '40px', padding: '24px', background: 'var(--bg)', borderRadius: '8px' } }, [
-                e('h4', { style: { margin: '0 0 12px 0' } }, ['Honest Verdict & Evidence']),
-                e('p', { style: { margin: 0, fontSize: '15px' } }, [deal.evidence]),
-                deal.promoNote ? e('p', { style: { marginTop: '12px', fontWeight: '700', color: 'var(--accent)' } }, [`Note: ${deal.promoNote}`]) : e('span')
+                e('div', { style: { fontSize: '18px', fontWeight: '800' } }, [`Save ${formatMoney(deal.usualPrice - deal.salePrice)} (${deal.discountPct}% off)`]),
+                e('div', { className: 'price-bar-labels' }, [
+                    e('div', { className: 'price-bar-label label-sale' }, ['Sale']),
+                    e('div', { className: 'price-bar-label label-usual' }, ['Usual'])
+                ])
             ]),
             
-            e('a', { 
-                href: deal.url, target: '_blank', rel: 'noopener noreferrer',
-                style: { 
-                    display: 'block', textAlign: 'center', background: 'var(--ink)', color: '#FFF', 
-                    padding: '16px', borderRadius: '4px', marginTop: '40px', fontWeight: '800', fontSize: '18px'
-                }
-            }, [`Buy Now at ${deal.store} ↗`]),
+            e('div', { style: { marginBottom: '16px', fontSize: '14px', color: 'var(--ink-muted)', background: 'var(--bg)', padding: '14px 16px', borderRadius: '4px' } }, [
+                e('h4', { style: { margin: '0 0 8px 0', color: 'var(--ink)' } }, ['Honest Verdict & Evidence']),
+                deal.evidence
+            ]),
             
-            e('div', { style: { marginTop: '24px', textAlign: 'center', fontSize: '12px', color: 'var(--ink-muted)' } }, [
-                `Verified via ${deal.source} at ${formatCheckedTime(deal.checkedAt)}`
+            e('div', { className: 'action-row', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, [
+                e('a', { 
+                    href: deal.url, target: '_blank', rel: 'noopener noreferrer',
+                    style: { background: 'var(--accent)', color: '#FFF', padding: '10px 20px', borderRadius: '4px', fontWeight: '700' }
+                }, [`Shop at ${deal.store} ↗`]),
+                e('div', { style: { fontSize: '12px', color: 'var(--ink-muted)' } }, [
+                    `Verified via ${deal.source} · ${formatCheckedTime(deal.checkedAt)}`
+                ])
+            ]),
+            
+            e('div', { className: 'compare-table' }, [
+                e('div', { className: 'compare-header' }, [myGroup ? 'Cross-Store Price Check' : 'Top Category Alternatives']),
+                ...(myGroup ? myGroup.deals : categoryDeals).map(d => e('div', { className: `compare-row ${d.salePrice === Math.min(...(myGroup ? myGroup.deals : categoryDeals).map(gd => gd.salePrice)) ? 'best-price' : ''}` }, [
+                    e('a', { href: `#/deal/${d.id}`, style: { fontWeight: '700' } }, [d.product]),
+                    e('span', {}, [d.store]),
+                    e('span', { style: { fontFamily: 'var(--font-mono)' } }, [formatMoney(d.salePrice)]),
+                    e('span', { style: { color: 'var(--accent)', fontWeight: '700' } }, [`${d.discountPct}% off`]),
+                    d.salePrice === Math.min(...(myGroup ? myGroup.deals : categoryDeals).map(gd => gd.salePrice)) ? e('span', { className: 'best-price-pill' }, ['BEST PRICE']) : e('span')
+                ]))
             ])
         ])
     ]);
